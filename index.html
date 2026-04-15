@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Branding Tool</title>
+    <style>
+        /* ფონტის შემოტანა */
+        @font-face {
+            font-family: 'BPG-Firago';
+            src: url('https://cdn.rawgit.com/m-p-h/bpg-fonts/master/fonts/bpg-firago-webfont.woff2') format('woff2');
+        }
+
+        body {
+            font-family: 'BPG-Firago', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            color: #1c1e21;
+        }
+
+        /* გვერდითა მენიუ */
+        .sidebar {
+            width: 350px;
+            background: #ffffff;
+            border-right: 1px solid #ddd;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.05);
+        }
+
+        /* პრევიუს ზონა */
+        .preview-area {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            background: #e9ebee;
+        }
+
+        canvas {
+            max-width: 100%;
+            max-height: 90vh;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+            border-radius: 4px;
+            background: white;
+            display: none;
+        }
+
+        .placeholder {
+            border: 2px dashed #999;
+            padding: 40px;
+            color: #777;
+            text-align: center;
+            border-radius: 12px;
+        }
+
+        /* კონტროლები */
+        h2 { font-size: 18px; margin: 0 0 10px 0; color: #007bff; border-bottom: 2px solid #007bff; padding-bottom: 5px; }
+        .group { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 12px; font-weight: bold; color: #555; text-transform: uppercase; }
+        
+        input, select {
+            padding: 10px;
+            border: 1px solid #ccd0d5;
+            border-radius: 6px;
+            font-family: inherit;
+        }
+
+        button {
+            padding: 15px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover { background: #218838; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>1. ატვირთვა</h2>
+    <div class="group">
+        <label>აირჩიეთ ფოტო</label>
+        <input type="file" id="upload" accept="image/*">
+    </div>
+
+    <h2>2. ტექსტის მორგება</h2>
+    <div class="group">
+        <label>ტექსტი (მთავრული)</label>
+        <input type="text" id="textInput" placeholder="შეიყვანეთ ტექსტი..." oninput="processImage()">
+    </div>
+
+    <div class="group">
+        <label>ფერი</label>
+        <input type="color" id="textColor" value="#ffffff" oninput="processImage()">
+    </div>
+
+    <div class="group">
+        <label>ზომა</label>
+        <input type="range" id="fontSize" min="20" max="300" value="80" oninput="processImage()">
+    </div>
+
+    <div class="group">
+        <label>ასოებს შორის დაშორება</label>
+        <input type="range" id="letterSpacing" min="0" max="100" value="10" oninput="processImage()">
+    </div>
+
+    <div class="group">
+        <label>სისქე</label>
+        <select id="fontWeight" onchange="processImage()">
+            <option value="400">Normal</option>
+            <option value="700" selected>Bold</option>
+            <option value="900">Black</option>
+        </select>
+    </div>
+
+    <button id="downloadBtn" disabled onclick="downloadImage()">ჩამოტვირთვა (HD)</button>
+</div>
+
+<div class="preview-area">
+    <div id="placeholder" class="placeholder">ატვირთეთ ფოტო დასაწყებად</div>
+    <canvas id="canvas"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const upload = document.getElementById('upload');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const placeholder = document.getElementById('placeholder');
+
+    let originalImage = null;
+
+    // --- აქ ჩასვით თქვენი BASE64 კოდები ---
+    const LOGO_BASE64 = ""; // ჩასვით ლოგოს კოდი ციტატებში
+    const FRAME_BASE64 = ""; // ჩასვით ჩარჩოს კოდი ციტატებში
+
+    upload.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            originalImage = new Image();
+            originalImage.onload = function() {
+                canvas.width = originalImage.width;
+                canvas.height = originalImage.height;
+                canvas.style.display = 'block';
+                placeholder.style.display = 'none';
+                processImage();
+                downloadBtn.disabled = false;
+            };
+            originalImage.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function processImage() {
+        if (!originalImage) return;
+
+        // 1. ვხატავთ ძირითად ფოტოს
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(originalImage, 0, 0);
+
+        // 2. ვხატავთ ტექსტს
+        const text = document.getElementById('textInput').value.toUpperCase();
+        const color = document.getElementById('textColor').value;
+        const size = document.getElementById('fontSize').value;
+        const spacing = document.getElementById('letterSpacing').value;
+        const weight = document.getElementById('fontWeight').value;
+
+        if (text) {
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.fillStyle = color;
+            ctx.font = `${weight} ${size}px "BPG-Firago"`;
+            
+            // ასოებს შორის დაშორება (თანამედროვე ბრაუზერებისთვის)
+            if ('letterSpacing' in ctx) {
+                ctx.letterSpacing = `${spacing}px`;
+            }
+
+            // ჩრდილი უკეთესი წაკითხვადობისთვის
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "rgba(0,0,0,0.6)";
+
+            // ტექსტის განთავსება (ცენტრში, ქვემოდან 15%-ზე)
+            ctx.fillText(text, canvas.width / 2, canvas.height * 0.85);
+            ctx.restore();
+        }
+
+        // 3. აქ დაემატება ლოგოს და ჩარჩოს დახატვის ფუნქცია (თუ Base64 შევსებულია)
+        drawOverlay();
+    }
+
+    function drawOverlay() {
+        // თუ გაქვთ ლოგო/ჩარჩო, აქ დაიხატება drawImage-ით
+    }
+
+    function downloadImage() {
+        const link = document.createElement('a');
+        link.download = 'branded-photo.png';
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+    }
+</script>
+
+</body>
+</html>
